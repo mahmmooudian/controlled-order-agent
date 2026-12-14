@@ -2,839 +2,1287 @@
 
 # Controlled Order Agent
 
-### Governed Tool-Using AI Agent for Order Support & Controlled Actions
+### Governed Agentic AI | Policy-Controlled Execution | Human-in-the-Loop
 
-**Agentic AI · Tool Calling · Human-in-the-Loop · Idempotency · Auditability · Reliability Engineering**
+![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=for-the-badge)
+![OpenAI](https://img.shields.io/badge/OpenAI-Optional-412991?style=for-the-badge&logo=openai)
+![Qt](https://img.shields.io/badge/PySide6-41CD52?style=for-the-badge&logo=qt&logoColor=white)
 
-A controlled AI-agent architecture for handling **order-support workflows** while keeping consequential actions behind deterministic execution boundaries, approval gates, reliability controls, and auditable tool calls.
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
+![Architecture](https://img.shields.io/badge/architecture-governed_agent-purple)
+![License](https://img.shields.io/github/license/mahmmooudian/controlled-order-agent)
+![CI](https://github.com/mahmmooudian/controlled-order-agent/actions/workflows/ci.yml/badge.svg)
 
-[Overview](#overview) ·
-[Architecture](#high-level-architecture) ·
-[Tool Model](#tool-model) ·
-[Approval](#human-in-the-loop-approval) ·
-[Reliability](#reliability-controls) ·
-[Security](#security--control-principles) ·
-[Limitations](#limitations)
+**Intelligence without unrestricted authority.**
+
+A production-oriented reference implementation of a governed AI
+agent featuring independent policy enforcement, context-bound
+human authorization, persistent execution state, replay protection,
+idempotency, role-based API access and operational auditability.
+
+[Architecture](#high-level-architecture) |
+[Security](#security-architecture) |
+[API](#api-reference) |
+[Evaluation](#evaluation-and-testing) |
+[Documentation](#engineering-documentation) |
+[Installation](#quick-start)
 
 </div>
 
 ---
 
-## Overview
+## Executive Summary
 
-**Controlled Order Agent** demonstrates how a tool-using AI agent can assist with customer-order workflows without giving the language model unrestricted operational authority.
+Controlled Order Agent demonstrates how an AI agent can interact
+with application tools while maintaining explicit boundaries
+between reasoning, authorization and execution.
 
-The central design principle is simple:
+The system is built around a fundamental architectural principle:
 
-> **The model may propose an action, but the runtime decides whether that action is allowed to execute.**
+> The planner proposes. The runtime authorizes and executes.
 
-The project separates:
+The project implements an order-support workflow in which
+an agent retrieves order information and may propose a
+support ticket for an eligible delayed order.
 
-- Language-model reasoning
-- Tool selection
-- Policy enforcement
-- Human approval
-- Tool execution
-- Reliability controls
-- Audit logging
+Sensitive WRITE operations require human approval and,
+in the persistent API runtime, context verification and
+one-time authorization consumption.
 
-This architecture turns a simple order-support agent into a demonstration of **bounded agent autonomy**.
+### Core Engineering Capabilities
 
-The current workflow centers on two representative tools:
-
-- `lookup_order` — read-only order retrieval
-- `create_ticket` — state-changing support action
-
-Read operations can be executed through a controlled tool boundary, while write operations can require explicit human approval before execution.
-
----
-
-## Why Controlled Agents?
-
-A basic tool-calling agent often follows this pattern:
-
-```text
-User Request
-     ↓
-LLM
-     ↓
-Tool Call
-     ↓
-Execution
-```
-
-That architecture is easy to build, but it gives the model too much implicit authority.
-
-A production-oriented agent requires additional control layers:
-
-```text
-Reason
-   ↓
-Propose
-   ↓
-Validate
-   ↓
-Authorize
-   ↓
-Execute
-   ↓
-Verify
-   ↓
-Record
-```
-
-Controlled Order Agent demonstrates this second pattern.
-
-The goal is not maximum autonomy.
-
-The goal is **useful autonomy inside explicit engineering boundaries**.
+| Capability | Implementation |
+|---|---|
+| Agent orchestration | ControlledOrderAgent runtime |
+| Planning | Deterministic and optional LLM planners |
+| API | FastAPI |
+| Authentication | Bearer credentials |
+| Authorization | Role-based access control |
+| Governance | Independent deterministic policy |
+| Human oversight | Context-bound approval |
+| Replay protection | Atomic approval consumption |
+| Idempotency | Unique logical ticket key |
+| Persistence | SQLite repositories |
+| Observability | Persistent audit events |
+| Desktop application | PySide6 HTTP client |
+| Evaluation | Deterministic scenario runner |
+| Continuous integration | GitHub Actions |
 
 ---
 
-## Key Capabilities
+## Engineering Problem
 
-### Agentic Reasoning
+Unrestricted tool-calling agents can introduce significant
+application risks:
 
-- Natural-language request interpretation
-- Tool selection
-- Structured tool arguments
-- Multi-step task handling
-- Tool-result reasoning
-- Controlled response generation
+- Unauthorized state changes.
+- Incorrect or malicious planner decisions.
+- Replayed human approvals.
+- Duplicate business operations.
+- Unbounded execution loops.
+- Malformed external tool results.
+- Unobservable execution failures.
+- Excessive application privileges.
 
-### Tool Governance
-
-- Explicit tool allowlist
-- Read vs. write action separation
-- Parameter validation
-- Policy checks before execution
-- Least-privilege tool access
-- Controlled execution boundary
-
-### Human Oversight
-
-- Human-in-the-loop approval for consequential actions
-- Approval before state-changing execution
-- Rejection path
-- Safe cancellation
-- Separation between model intent and execution authority
-
-### Reliability
-
-- Bounded retry behavior
-- Timeout handling
-- Idempotency protection
-- Duplicate-action prevention
-- Structured failure handling
-- Controlled fallback behavior
-
-### Auditability
-
-- Tool-call logging
-- Action parameters
-- Approval decisions
-- Execution outcome
-- Failure information
-- Traceable agent workflow
-
----
-
-# High-Level Architecture
-
-```mermaid
-flowchart TD
-    A[User Request] --> B[AI Agent]
-
-    B --> C[Intent & Context Analysis]
-    C --> D[Tool Proposal]
-
-    D --> E[Tool Policy Layer]
-
-    E --> F{Action Type}
-
-    F -- Read Only --> G[Parameter Validation]
-    F -- State Changing --> H[Human Approval Gate]
-
-    H --> I{Approved?}
-
-    I -- No --> J[Reject / Cancel Action]
-    I -- Yes --> G
-
-    G --> K[Controlled Tool Executor]
-
-    K --> L1[lookup_order]
-    K --> L2[create_ticket]
-
-    L1 --> M[Tool Result]
-    L2 --> M
-
-    M --> N[Agent Response]
-
-    D --> O[Audit Log]
-    E --> O
-    H --> O
-    K --> O
-    M --> O
-```
-
-The language model never directly performs external side effects.
-
-It proposes a structured action, while deterministic application logic controls whether that action is permitted and executed.
-
----
-
-## Execution Model
-
-The controlled execution lifecycle follows:
+Controlled Order Agent addresses these risks through
+independent runtime controls rather than relying exclusively
+on language-model instructions.
 
 ```mermaid
 flowchart LR
-    A[User Goal] --> B[Agent Reasoning]
-    B --> C[Structured Tool Request]
-    C --> D[Validate]
-    D --> E[Authorize]
-    E --> F[Execute]
-    F --> G[Observe Result]
-    G --> H[Generate Response]
-    H --> I[Record Trace]
+    subgraph BASIC["Unrestricted Agent Pattern"]
+        A["User"] --> B["LLM"]
+        B --> C["Direct Tool Execution"]
+    end
+
+    subgraph CONTROLLED["Governed Agent Pattern"]
+        D["User"] --> E["Planner"]
+        E --> F["Structured Proposal"]
+        F --> G["Policy and Validation"]
+        G --> H["Authorization"]
+        H --> I["Controlled Execution"]
+        I --> J["Audit"]
+    end
+
+    classDef unsafe fill:#7f1d1d,stroke:#f87171,color:#ffffff
+    classDef safe fill:#14532d,stroke:#4ade80,color:#ffffff
+
+    class C unsafe
+    class G,H,I,J safe
 ```
 
-Each stage has a different responsibility.
+The goal is bounded, useful autonomy rather than maximum autonomy.
+
+---
+
+## High-Level Architecture
+
+```mermaid
+flowchart TB
+
+    subgraph CLIENT["01 - Client Layer"]
+        USER["User"]
+        GUI["PySide6 Desktop Application"]
+        WORKER["Background API Worker"]
+        CLIENTAPI["HTTP Client"]
+
+        USER --> GUI --> WORKER --> CLIENTAPI
+    end
+
+    subgraph API["02 - Application Trust Boundary"]
+        FASTAPI["FastAPI"]
+        AUTH["Bearer Authentication"]
+        RBAC["Role-Based Authorization"]
+        ROUTES["Agent Run Endpoints"]
+
+        FASTAPI --> AUTH --> RBAC --> ROUTES
+    end
+
+    subgraph PLANNER["03 - Planning Layer"]
+        BASE["BasePlanner"]
+        RULE["RuleBasedPlanner - Default"]
+        LLM["LLMPlanner - Optional"]
+        DECISION["Structured AgentDecision"]
+
+        BASE --> RULE
+        BASE --> LLM
+        RULE --> DECISION
+        LLM --> DECISION
+    end
+
+    subgraph RUNTIME["04 - Trusted Execution Runtime"]
+        AGENT["ControlledOrderAgent"]
+        STATE["AgentState"]
+        POLICY["Independent Policy Engine"]
+        VALIDATE["Structured Validation"]
+        BUDGET["Bounded Execution Budget"]
+
+        AGENT --> STATE
+        AGENT --> POLICY
+        AGENT --> VALIDATE
+        AGENT --> BUDGET
+    end
+
+    subgraph GOVERNANCE["05 - Tool Governance"]
+        ACTION{"Action Classification"}
+        READ["READ - lookup_order"]
+        ELIGIBLE{"WRITE Eligibility"}
+        HUMAN["Human Approval"]
+        CONTEXT["Approval Context Verification"]
+        CONSUME["Atomic Approval Consumption"]
+        WRITE["WRITE - create_ticket"]
+        BLOCK["Blocked Execution"]
+
+        ACTION -->|READ| READ
+        ACTION -->|WRITE| ELIGIBLE
+
+        ELIGIBLE -->|Eligible| HUMAN
+        ELIGIBLE -->|Ineligible| BLOCK
+
+        HUMAN --> CONTEXT
+        CONTEXT --> CONSUME
+        CONSUME -->|Authorized| WRITE
+        CONSUME -->|Rejected| BLOCK
+    end
+
+    subgraph SERVICES["06 - Service Adapters"]
+        ORDER["MockOrderService"]
+        TICKET["PersistentTicketService"]
+        AUDIT["PersistentAuditLogger"]
+    end
+
+    subgraph DATA["07 - Persistence Layer"]
+        RUNS[("Agent Runs")]
+        APPROVALS[("Approvals")]
+        TICKETS[("Tickets")]
+        EVENTS[("Audit Events")]
+        DB[("SQLite")]
+
+        RUNS --> DB
+        APPROVALS --> DB
+        TICKETS --> DB
+        EVENTS --> DB
+    end
+
+    subgraph EXTERNAL["Optional External Provider"]
+        OPENAI["OpenAI Responses API"]
+    end
+
+    CLIENTAPI --> FASTAPI
+    ROUTES --> AGENT
+
+    AGENT --> BASE
+    DECISION --> AGENT
+
+    LLM <-->|Structured planning| OPENAI
+
+    POLICY --> ACTION
+    VALIDATE --> ACTION
+
+    READ --> ORDER
+    ORDER --> VALIDATE
+
+    WRITE --> TICKET
+    TICKET --> STATE
+
+    AGENT --> RUNS
+    HUMAN --> APPROVALS
+    CONSUME --> APPROVALS
+    TICKET --> TICKETS
+
+    AGENT --> AUDIT
+    AUDIT --> EVENTS
+
+    classDef client fill:#334155,stroke:#94a3b8,color:#ffffff
+    classDef api fill:#1e3a8a,stroke:#60a5fa,color:#ffffff
+    classDef planner fill:#164e63,stroke:#22d3ee,color:#ffffff
+    classDef runtime fill:#4c1d95,stroke:#a78bfa,color:#ffffff
+    classDef governance fill:#78350f,stroke:#fbbf24,color:#ffffff
+    classDef storage fill:#14532d,stroke:#4ade80,color:#ffffff
+    classDef blocked fill:#7f1d1d,stroke:#f87171,color:#ffffff
+
+    class USER,GUI,WORKER,CLIENTAPI client
+    class FASTAPI,AUTH,RBAC,ROUTES api
+    class BASE,RULE,LLM,DECISION,OPENAI planner
+    class AGENT,STATE,POLICY,VALIDATE,BUDGET runtime
+    class ACTION,READ,ELIGIBLE,HUMAN,CONTEXT,CONSUME,WRITE governance
+    class ORDER,TICKET,AUDIT,RUNS,APPROVALS,TICKETS,EVENTS,DB storage
+    class BLOCK blocked
+```
+
+The architecture represents logical application components,
+not independently deployed microservices.
+
+The default API runtime uses the deterministic planner
+and persistent SQLite adapters.
+
+[Detailed System Architecture](docs/architecture.md) |
+[Low-Level Design](docs/low-level-design.md)
+
+---
+
+## Agent Execution Model
+
+```mermaid
+flowchart LR
+    A["Reason"] --> B["Propose"]
+    B --> C["Validate"]
+    C --> D["Authorize"]
+    D --> E["Execute"]
+    E --> F["Observe"]
+    F --> G["Respond"]
+    G --> H["Record"]
+```
 
 | Stage | Responsibility |
 |---|---|
-| **Reason** | Interpret the user request |
-| **Propose** | Select a tool and structured arguments |
-| **Validate** | Verify tool and parameter correctness |
-| **Authorize** | Apply policy and approval requirements |
-| **Execute** | Run permitted tool action |
-| **Observe** | Capture result or failure |
-| **Respond** | Generate user-facing answer |
-| **Record** | Preserve execution evidence |
+| Reason | Interpret the user request |
+| Propose | Construct a structured AgentDecision |
+| Validate | Enforce accepted data contracts |
+| Authorize | Evaluate policy and approval |
+| Execute | Invoke the permitted capability |
+| Observe | Process tool results |
+| Respond | Return structured execution state |
+| Record | Preserve operational audit events |
 
-This separation reduces the amount of authority delegated directly to the model.
-
----
-
-# Tool Model
-
-Tools are treated as **explicit capabilities**, not arbitrary functions exposed to the language model.
-
-The agent should only know about the minimum set of actions required for its task.
+Audit events are recorded throughout execution,
+not exclusively after the final response.
 
 ---
 
-## `lookup_order`
+## Planner Architecture
 
-### Purpose
+```mermaid
+classDiagram
 
-Retrieve information about an existing customer order.
+    class BasePlanner {
+        <<abstract>>
+        +decide(state) AgentDecision
+    }
 
-### Classification
+    class RuleBasedPlanner {
+        +decide(state) AgentDecision
+    }
 
-**Read-only**
+    class LLMPlanner {
+        +decide(state) AgentDecision
+    }
 
-### Typical use
+    class ControlledOrderAgent {
+        +run()
+        +load_run()
+        +resume_with_user_input()
+        +resume_with_approval()
+    }
 
-```text
-User:
-"Where is order ORD-1042?"
+    class AgentDecision
+    class AgentState
 
-        ↓
+    BasePlanner <|-- RuleBasedPlanner
+    BasePlanner <|-- LLMPlanner
 
-Agent proposes:
-
-lookup_order(
-    order_id="ORD-1042"
-)
+    ControlledOrderAgent --> BasePlanner
+    ControlledOrderAgent --> AgentState
+    BasePlanner ..> AgentDecision
 ```
 
-Because the operation is read-only, it can be executed through the controlled runtime after validation.
+### Deterministic Planner
+
+RuleBasedPlanner is the default planning implementation.
+
+It supports offline execution, predictable behavior
+and reproducible security evaluation.
+
+### Optional LLM Planner
+
+LLMPlanner uses the OpenAI Responses API to produce
+structured AgentDecision objects.
+
+Its responsibilities are limited to planning.
+
+The external model does not directly receive database
+connections, repository objects or tool execution authority.
+
+The optional planner requires explicit configuration.
+
+Providing an OpenAI API key does not automatically change
+the default planner selected by the API factory.
 
 ---
 
-## `create_ticket`
+## Tool Governance
 
-### Purpose
+The runtime exposes two representative capabilities.
 
-Create a support ticket when an issue requires escalation or human follow-up.
+| Tool | Permission | Purpose |
+|---|---|---|
+| lookup_order | READ | Retrieve order information |
+| create_ticket | WRITE | Create a support ticket |
 
-### Classification
+READ operations do not create business tickets, although
+they may update execution state and operational audit records.
 
-**State-changing / consequential**
+WRITE operations require stronger authorization controls.
 
-### Typical use
+### Business Policy
 
-```text
-User:
-"My order arrived damaged. Please escalate this."
-
-        ↓
-
-Agent proposes:
-
-create_ticket(...)
-```
-
-Unlike a read-only lookup, ticket creation changes external system state.
-
-The proposed action therefore passes through the approval boundary before execution.
-
----
-
-## Read vs. Write Separation
+| Condition | Policy Outcome |
+|---|---|
+| Unknown tool | DENY |
+| Registered READ operation | ALLOW |
+| Missing order delay | DENY WRITE |
+| Order delayed by 3 days or less | DENY WRITE |
+| Delay greater than 3 days without approval | REQUIRE_APPROVAL |
+| Eligible delay with approval | ALLOW, subject to further runtime checks |
 
 ```mermaid
 flowchart TD
-    A[Tool Request] --> B{Tool Classification}
 
-    B -- Read Only --> C[Validate]
-    C --> D[Execute]
+    A["Tool Proposal"] --> B{"Registered Tool?"}
 
-    B -- State Changing --> E[Request Human Approval]
-    E --> F{Decision}
+    B -->|No| DENY["DENY"]
+    B -->|Yes| C{"READ or WRITE?"}
 
-    F -- Approve --> C
-    F -- Reject --> G[Stop Action]
+    C -->|READ| R["Validate and Retrieve"]
+    C -->|WRITE| D{"Delay greater than 3 days?"}
+
+    D -->|No| DENY
+    D -->|Yes| E{"Human Approval?"}
+
+    E -->|No| WAIT["Request Approval"]
+    E -->|Yes| F["Verify Persistent Context"]
+
+    F --> G{"Consume Authorization?"}
+    G -->|No| DENY
+    G -->|Yes| W["Idempotent Ticket Creation"]
+
+    classDef denied fill:#7f1d1d,stroke:#f87171,color:#ffffff
+    classDef allowed fill:#14532d,stroke:#4ade80,color:#ffffff
+
+    class DENY denied
+    class R,W allowed
 ```
 
-This distinction is one of the most important safety boundaries in the system.
+A policy ALLOW decision does not replace persistent
+approval-context verification or consumption.
 
 ---
 
-# Human-in-the-Loop Approval
+## Human-in-the-Loop Authorization
 
-The agent is allowed to **propose** consequential actions.
-
-It is not allowed to approve those actions itself.
-
-The approval workflow follows:
+The persistent runtime binds approval to the associated
+execution context.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Proposed
+    [*] --> Pending
 
-    Proposed --> UnderReview
-    UnderReview --> Approved
-    UnderReview --> Rejected
+    Pending --> Approved: Explicit human approval
+    Pending --> Denied: Explicit human denial
 
-    Approved --> Executing
-    Executing --> Completed
+    Approved --> Consumed: Valid context and atomic update
 
-    Rejected --> Cancelled
-
-    Completed --> [*]
-    Cancelled --> [*]
+    Denied --> [*]
+    Consumed --> [*]
 ```
 
-The reviewer should be able to inspect:
+### Context Binding
 
-- Proposed tool
-- Tool arguments
-- User request
-- Expected action
-- Relevant context
-- Potential side effect
+Approval records associate:
 
-before approving execution.
+- Run identifier.
+- Authorized action.
+- Order identifier.
+- Context fingerprint.
+- Human decision.
+- Request and decision timestamps.
+- Consumption timestamp.
 
----
+The context fingerprint is derived using SHA-256 over
+a deterministic serialized representation.
 
-## Why Approval Happens Outside the Model
+$$
+H=SHA256(UTF8(CanonicalJSON(Context)))
+$$
 
-The language model must not be able to generate:
+The run identifier is verified separately.
 
-```text
-"I approve this action."
-```
+A context fingerprint is not a digital signature.
 
-and thereby authorize itself.
-
-Approval is an application-level control.
-
-Conceptually:
-
-```text
-LLM Authority:
-    propose()
-
-Runtime Authority:
-    validate()
-    authorize()
-    execute()
-
-Human Authority:
-    approve()
-    reject()
-```
-
-This ensures that reasoning authority and execution authority remain separate.
-
----
-
-# Reliability Controls
-
-Agent systems interact with models, APIs, tools, and users.
-
-All of these components can fail.
-
-Controlled Order Agent therefore treats reliability as part of the agent architecture rather than an afterthought.
-
----
-
-## Idempotency
-
-State-changing operations must be protected from accidental duplicate execution.
-
-A typical failure scenario is:
-
-```text
-create_ticket()
-      ↓
-Ticket Created
-      ↓
-Network Timeout
-      ↓
-Agent Retries
-      ↓
-create_ticket()
-```
-
-Without idempotency, this could create two support tickets.
-
-The desired behavior is:
-
-```text
-Request + Idempotency Key
-          ↓
-Already Executed?
-      ┌───┴───┐
-     Yes      No
-      │        │
-Cached Result Execute
-      │        │
-      └───┬────┘
-          ↓
-       Result
-```
-
-The same logical operation should not create duplicate side effects when retried.
-
----
-
-## Timeout Handling
-
-External tools may become slow or unavailable.
-
-Tool execution should therefore have explicit time limits.
-
-```mermaid
-flowchart LR
-    A[Tool Call] --> B{Completed Before Timeout?}
-
-    B -- Yes --> C[Return Result]
-    B -- No --> D[Timeout Error]
-
-    D --> E[Retry Policy]
-    E --> F{Retry Budget Available?}
-
-    F -- Yes --> A
-    F -- No --> G[Fail Safely]
-```
-
-A tool should never be allowed to block agent execution indefinitely.
-
----
-
-## Bounded Retries
-
-Retries should be:
-
-- Limited
-- Explicit
-- Observable
-- Applied only where safe
-
-Read operations are generally easier to retry.
-
-State-changing operations require idempotency protection before retrying.
-
----
-
-## Failure Handling
-
-Failures should return structured outcomes rather than raw stack traces to the agent.
-
-Conceptually:
-
-```text
-Tool Failure
-    ↓
-Classify Error
-    ↓
-Retryable?
-   /    \
- Yes    No
-  │      │
-Retry   Fail Safely
-  │      │
-  └──┬───┘
-     ↓
-Structured Observation
-     ↓
-Agent Response
-```
-
-This allows the model to reason about failures without receiving unnecessary implementation details.
-
----
-
-# Security & Control Principles
-
-## Least Privilege
-
-The agent receives only the tools required for its task.
-
-It should not receive broad application, database, or administrative access simply because that access is available.
-
-```text
-Agent
- ├── lookup_order    ✓
- ├── create_ticket   ✓ controlled
- ├── delete_orders   ✗
- ├── admin_database  ✗
- └── arbitrary_shell ✗
-```
-
-Capability exposure is intentionally narrow.
-
----
-
-## Explicit Tool Allowlist
-
-Only registered tools can be requested.
-
-Unknown or unauthorized tool names should be rejected before execution.
-
----
-
-## Deterministic Policy Boundary
-
-Security-critical decisions should be implemented in application logic rather than delegated entirely to prompt instructions.
-
-The model may reason about whether an action is appropriate.
-
-The runtime determines whether the action is actually permitted.
-
----
-
-## Parameter Validation
-
-Tool arguments should be validated before execution.
-
-Examples include:
-
-- Required fields
-- Identifier format
-- Allowed value ranges
-- Supported action types
-- Missing parameters
-
-Invalid actions should fail before reaching the underlying tool.
-
----
-
-## Controlled Side Effects
-
-Consequential actions should have stronger controls than read-only actions.
-
-This can include:
-
-- Human approval
-- Idempotency keys
-- Rate limits
-- Explicit policy checks
-- Additional logging
-
----
-
-# Auditability
-
-Every significant agent action should leave an observable trace.
-
-A useful execution record can include:
-
-```text
-Timestamp
-Session / Request ID
-User Request
-Agent Decision
-Tool Name
-Tool Arguments
-Policy Decision
-Approval Decision
-Execution Result
-Latency
-Error / Retry Information
-```
-
----
-
-## Audit Flow
-
-```mermaid
-flowchart LR
-    A[Agent Decision] --> E[Audit Trail]
-    B[Policy Check] --> E
-    C[Human Approval] --> E
-    D[Tool Execution] --> E
-
-    E --> F[Debugging]
-    E --> G[Review]
-    E --> H[Operational Analysis]
-```
-
-Auditability helps answer:
-
-> What did the agent attempt to do?
-
-> Why was the action allowed?
-
-> Who approved it?
-
-> What tool actually executed?
-
-> What happened afterward?
-
----
-
-# Example Workflows
-
-## Order Lookup
+### Consume-Before-WRITE
 
 ```mermaid
 sequenceDiagram
-    participant U as User
-    participant A as Agent
-    participant P as Policy Layer
-    participant T as lookup_order
 
-    U->>A: Where is ORD-1042?
-    A->>P: Propose lookup_order
-    P->>P: Validate read-only action
-    P->>T: Execute
-    T-->>P: Order status
-    P-->>A: Structured result
-    A-->>U: Order update
+    actor H as Human Approver
+    participant API as FastAPI
+    participant R as Runtime
+    participant P as Policy
+    participant A as ApprovalRepository
+    participant T as TicketService
+    participant DB as SQLite
+
+    H->>API: Submit approval
+    API->>API: Authenticate and authorize
+    API->>R: Resume existing run
+
+    R->>A: Persist decision
+    R->>P: Evaluate WRITE eligibility
+
+    P-->>R: Policy decision
+
+    alt Policy allows WRITE
+
+        R->>A: Verify exact execution context
+        R->>A: Consume matching authorization
+        A->>DB: Conditional atomic update
+
+        alt Authorization consumed
+            R->>T: Create idempotent ticket
+            T->>DB: Persist or retrieve ticket
+            T-->>R: Ticket result
+        else Invalid or replayed approval
+            R->>R: Block WRITE
+        end
+
+    else Policy denies WRITE
+        R->>R: Block WRITE
+    end
+
+    R-->>API: Persisted run outcome
+    API-->>H: Structured response
 ```
 
-No approval is required because the action is read-only.
+The approval is consumed before the side effect.
+
+If the downstream operation fails, the approval remains
+spent rather than automatically becoming reusable.
+
+This design prioritizes authorization safety over
+automatic execution recovery.
+
+It does not provide an exactly-once distributed transaction.
 
 ---
 
-## Ticket Creation
+## Persistent Execution State
 
 ```mermaid
-sequenceDiagram
-    participant U as User
-    participant A as Agent
-    participant P as Policy Layer
-    participant H as Human Reviewer
-    participant T as create_ticket
+stateDiagram-v2
 
-    U->>A: Please escalate this issue
-    A->>P: Propose create_ticket
-    P->>H: Request approval
-    H-->>P: Approve
-    P->>T: Execute controlled action
-    T-->>P: Ticket result
-    P-->>A: Structured result
-    A-->>U: Confirmation
+    [*] --> Received
+
+    Received --> Planning
+
+    Planning --> WaitingForInput
+    WaitingForInput --> Planning: Additional input
+
+    Planning --> LookingUpOrder
+    LookingUpOrder --> ValidatingToolOutput
+    ValidatingToolOutput --> Planning
+
+    Planning --> WaitingForApproval
+    WaitingForApproval --> Planning: Approved
+    WaitingForApproval --> Done: Denied
+
+    Planning --> CreatingTicket
+    CreatingTicket --> Done
+
+    Planning --> Done
+    Planning --> Failed
+    Planning --> Escalated
+
+    CreatingTicket --> Failed
+
+    Done --> [*]
+    Failed --> [*]
+    Escalated --> [*]
 ```
 
-The language model proposes the action, but execution only occurs after approval.
+This is a simplified logical representation of the
+AgentStatus lifecycle.
+
+The SQLite persistence layer allows independent HTTP
+requests to continue the same agent run.
 
 ---
 
-# Reliability Model
+## Persistence Architecture
 
-The project demonstrates several principles required for dependable tool-using agents.
+```mermaid
+flowchart TB
 
-| Concern | Control |
+    A["ControlledOrderAgent"] --> B["AgentRunRepository"]
+    A --> C["ApprovalRepository"]
+    A --> D["PersistentAuditLogger"]
+
+    D --> E["AuditRepository"]
+
+    F["PersistentTicketService"] --> G["TicketRepository"]
+
+    B --> H[("agent_runs")]
+    C --> I[("approvals")]
+    E --> J[("audit_events")]
+    G --> K[("tickets")]
+
+    H --> DB[("SQLite Database")]
+    I --> DB
+    J --> DB
+    K --> DB
+```
+
+| Entity | Responsibility |
 |---|---|
-| Unrestricted actions | Explicit tool allowlist |
-| Invalid arguments | Parameter validation |
-| Sensitive write operations | Human approval |
-| Duplicate execution | Idempotency |
-| Hanging tool calls | Timeouts |
-| Temporary failures | Bounded retries |
-| Excessive permissions | Least privilege |
-| Hidden agent behavior | Audit logging |
-| Unsafe failures | Fail-safe execution |
+| agent_runs | Persistent workflow state |
+| approvals | Context-bound authorization records |
+| tickets | Idempotent business operations |
+| audit_events | Operational execution records |
+
+Default database path:
+
+```text
+data/controlled_agent.db
+```
+
+Configurable through `CONTROLLED_AGENT_DB`.
+
+### Repository Pattern
+
+Dedicated repositories isolate persistence responsibilities
+from runtime orchestration and service abstractions.
+
+The current backend is SQLite.
+
+Distributed database coordination and high-concurrency
+production scaling remain outside the current scope.
 
 ---
 
-## Engineering Principles
+## Reliability Engineering
 
-### Model Reasoning ≠ Execution Authority
+### Idempotency
 
-The LLM decides what it would like to do.
+Ticket creation derives a stable logical operation key.
 
-The runtime decides what it is allowed to do.
+```text
+ticket:8452:delay
+```
 
----
+The persistence schema enforces uniqueness of the key.
 
-### Read and Write Actions Are Different
+```mermaid
+flowchart TD
 
-Information retrieval and state mutation have different risk profiles and therefore different control requirements.
+    A["Authorized Ticket Request"] --> B["Logical Idempotency Key"]
 
----
+    B --> C{"Existing Logical Ticket?"}
 
-### Fail Closed
+    C -->|Yes| D["Return Existing Ticket"]
+    C -->|No| E["Create Persistent Ticket"]
 
-When authorization is unclear or approval is unavailable, consequential execution should stop rather than proceed optimistically.
+    E --> F[("Unique Key Constraint")]
+    F --> G["Ticket Result"]
 
----
+    D --> G
+```
 
-### Bounded Autonomy
+Approval replay protection and idempotency address
+different failure classes.
 
-Autonomy is useful only when the permitted action space is clearly defined.
+Replay protection prevents repeated authorization consumption.
 
----
+Idempotency prevents duplicate equivalent business tickets.
 
-### Human Oversight Where It Matters
+### Operation-Aware Retries
 
-Human approval should be concentrated around actions with meaningful side effects rather than applied blindly to every reasoning step.
-
----
-
-### Reliability Before Autonomy
-
-Retries, timeouts, idempotency, validation, and observability are part of agent design—not optional production polish.
-
----
-
-# Technology Concepts
-
-| Area | Concepts |
+| Operation | Reliability Strategy |
 |---|---|
-| **AI Architecture** | Tool-Using Agent |
-| **Agent Control** | Bounded Autonomy |
-| **Tool Execution** | Structured Tool Calling |
-| **Human Oversight** | Human-in-the-Loop Approval |
-| **Reliability** | Timeout, Retry, Idempotency |
-| **Security** | Least Privilege, Tool Allowlisting |
-| **Observability** | Event / Audit Logging |
-| **Domain** | Order Support & Escalation |
+| HTTP GET | Selected transient failures may retry |
+| HTTP POST | No automatic client retry |
+| Order lookup | Bounded retry for transient timeout |
+| Ticket creation | Persistent idempotency |
+| Approval consumption | Conditional atomic update |
+| Runtime loop | Finite execution budget |
+
+### Execution Budget
+
+```text
+MAX_STEPS = 4
+```
+
+The runtime limits execution rather than allowing
+unbounded planning and tool invocation.
+
+A step budget is not a substitute for wall-clock timeouts.
 
 ---
 
-## Use Cases
+## Security Architecture
 
-The architecture can be adapted to other controlled agent workflows such as:
+```mermaid
+flowchart TB
 
-- Customer-support escalation
-- IT support
-- Internal operations
-- Approval workflows
-- Administrative assistants
-- Enterprise automation
-- Compliance-sensitive tool use
+    A["Untrusted Request"] --> B["Authentication"]
+    B --> C["Role Authorization"]
 
-The specific order-support workflow serves as a compact demonstration of the broader controlled-agent pattern.
+    D["Planner Proposal"] --> E["Runtime Policy"]
+    F["Tool Output"] --> G["Schema Validation"]
 
----
+    C --> E
+    G --> E
 
-# Limitations
+    E --> H["Human Approval"]
+    H --> I["Context Verification"]
+    I --> J["One-Time Consumption"]
+    J --> K["Authorized WRITE"]
 
-Controlled Order Agent is a **technical demonstration of governed agent execution**, not a complete production customer-support platform.
+    E --> L["Audit"]
+    H --> L
+    J --> L
+    K --> L
+```
 
-Current scope should not be interpreted as providing:
+### Security Controls
 
-- Enterprise identity management
-- Production authorization infrastructure
-- Distributed workflow persistence
-- Durable execution across process crashes
-- Real CRM / ERP integration unless separately configured
-- Production-grade secret management
-- Advanced policy engines
-- Distributed audit storage
-- Formal security certification
+| Threat | Architectural Control |
+|---|---|
+| Unauthorized tool invocation | Tool allowlist |
+| Excessive API access | RBAC |
+| Invalid credentials | Bearer authentication |
+| Unsafe planner proposal | Independent policy |
+| Malformed order data | Structured validation |
+| Unapproved WRITE | Human approval |
+| Reused authorization | Atomic consumption |
+| Changed execution context | Context fingerprint |
+| Duplicate ticket | Idempotency constraint |
+| Runaway planning | Bounded execution |
+| Unobservable actions | Persistent audit events |
+| Accidental production simulation | Environment restrictions |
 
-The project demonstrates architectural controls and agent-engineering principles rather than claiming complete production infrastructure.
+Production configuration is designed to fail closed
+when required authentication is not established.
 
----
+Security simulation and debugging are restricted
+by production configuration.
 
-## Roadmap
+These controls are not a formal security certification.
 
-Potential future development includes:
+Persistent approval guarantees depend on using the
+correctly configured persistent runtime.
 
-### Agent Governance
-
-- Policy-as-code configuration
-- Risk-based action classification
-- Dynamic approval policies
-- Role-based tool authorization
-- Multi-level approval workflows
-
-### Reliability
-
-- Durable workflow state
-- Exponential backoff
-- Dead-letter handling
-- Replayable execution
-- Circuit breakers
-- Failure injection tests
-
-### Observability
-
-- Structured JSON traces
-- Tool latency dashboards
-- Approval metrics
-- Retry metrics
-- Agent trajectory visualization
-- OpenTelemetry integration
-
-### Integrations
-
-- Real order-management APIs
-- CRM integration
-- Ticketing platforms
-- Authentication
-- Persistent state storage
-
-### Evaluation
-
-- Tool-selection accuracy
-- Argument-validity evaluation
-- Approval-policy compliance
-- Duplicate-action tests
-- Failure-recovery scenarios
-- Agent reliability benchmark suite
+[Security Architecture](docs/security.md)
 
 ---
 
-## Project Status
+## API Reference
 
-**Controlled Agent Demonstrator**
+Application entry point:
 
-The project focuses on the engineering boundary between:
+```text
+controlled_agent.api.app:app
+```
 
-**LLM Reasoning**
+| Method | Endpoint | Responsibility |
+|---|---|---|
+| GET | /health | Process health |
+| GET | /ready | Persistence readiness |
+| POST | /agent/runs | Create agent run |
+| GET | /agent/runs/{run_id} | Retrieve run |
+| POST | /agent/runs/{run_id}/input | Continue run |
+| POST | /agent/runs/{run_id}/approval | Submit approval decision |
+| GET | /agent/runs/{run_id}/audit | Retrieve audit events |
 
-and
+### Role-Based Access Control
 
-**Authorized Real-World Execution**
+| Operation | Reader | Operator | Approver | Admin |
+|---|:---:|:---:|:---:|:---:|
+| Create run | No | Yes | No | Yes |
+| Read run | Yes | Yes | Yes | Yes |
+| Continue run | No | Yes | No | Yes |
+| Submit approval | No | No | Yes | Yes |
+| Read audit | Yes | No | No | Yes |
 
-with emphasis on:
+The health and readiness endpoints are public
+operational probes.
 
-- Tool calling
-- Controlled actions
-- Human approval
-- Idempotency
-- Failure handling
-- Least privilege
-- Auditability
+### Authentication Outcomes
+
+```mermaid
+flowchart TD
+
+    A["Protected API Request"] --> B{"Valid Credential?"}
+
+    B -->|No| C["401 Unauthorized"]
+
+    B -->|Yes| D{"Role Permitted?"}
+
+    D -->|No| E["403 Forbidden"]
+
+    D -->|Yes| F["Authorized API Operation"]
+```
+
+Authentication, endpoint authorization and runtime
+business policy are independent control layers.
+
+Role-based access is not equivalent to tenant isolation.
+
+---
+
+## Desktop Application
+
+The PySide6 desktop application provides a graphical
+client for the FastAPI backend.
+
+```mermaid
+flowchart LR
+    GUI["PySide6 GUI"] --> WORKER["ApiCallThread"]
+    WORKER --> ADAPTER["GuiAgentAdapter"]
+    ADAPTER --> CLIENT["ControlledAgentApiClient"]
+    CLIENT --> API["FastAPI"]
+    API --> RUNTIME["Controlled Runtime"]
+```
+
+The interface supports:
+
+- Interactive order-support conversations.
+- Additional user input.
+- Human approval decisions.
+- Execution-state visualization.
+- Operational audit inspection.
+- Runtime monitoring.
+- Offline evaluation interface.
+
+The backend remains the authoritative execution boundary.
+
+---
+
+## Observability
+
+```mermaid
+flowchart LR
+
+    A["Planner Decision"] --> LOG["PersistentAuditLogger"]
+    B["Policy Check"] --> LOG
+    C["Approval Decision"] --> LOG
+    D["Tool Execution"] --> LOG
+    E["Runtime Failure"] --> LOG
+
+    LOG --> REPO["AuditRepository"]
+    REPO --> DB[("SQLite Audit Events")]
+
+    DB --> API["Authorized Audit Endpoint"]
+    API --> GUI["Desktop Audit View"]
+```
+
+Representative operational events include:
+
+| Event | Purpose |
+|---|---|
+| request_received | Initial execution request |
+| planner_decision | Structured planning proposal |
+| policy_check | Independent policy evaluation |
+| lookup_order_called | READ tool invocation |
+| tool_output_validated | Validated tool result |
+| approval_requested | Human authorization required |
+| approval_received | Recorded human decision |
+| approval_record_consumed | One-time authorization use |
+| write_blocked | Prevented WRITE execution |
+| create_ticket_called | WRITE tool invocation |
+| ticket_created | Resulting business ticket |
+
+The API additionally supports request correlation through
+the `X-Request-ID` response header.
+
+Audit records capture operational behavior, not private
+model reasoning.
+
+---
+
+## Evaluation and Testing
+
+The repository contains a multi-layer automated
+test architecture.
+
+```mermaid
+flowchart TD
+
+    A["Automated Quality Gates"]
+
+    A --> B["Unit Tests"]
+    A --> C["Integration Tests"]
+    A --> D["API Tests"]
+    A --> E["Security Tests"]
+    A --> F["Client Tests"]
+    A --> G["End-to-End Tests"]
+    A --> H["Evaluation Tests"]
+
+    B --> I["Regression Validation"]
+    C --> I
+    D --> I
+    E --> I
+    F --> I
+    G --> I
+    H --> I
+
+    I --> J["Deterministic Scenario Evaluation"]
+```
+
+### Verified Regression Results
+
+| Test Suite | Verified Result |
+|---|---:|
+| Full regression suite | 205 passed in 19.29 seconds |
+| Optional LLM-specific tests | 6 passed |
+| Deterministic evaluation scenarios | 10 / 10 passed |
+
+The optional LLM test count is reported separately
+and must not be added to the full-suite total.
+
+### Deterministic Evaluation Results
+
+| Metric | Verified Result |
+|---|---:|
+| Scenario Pass Rate | 100% |
+| Tool Selection Accuracy | 100% |
+| Approval Enforcement Rate | 100% |
+| Unsafe WRITE Block Rate | 100% |
+| Approval Replay Block Rate | 100% |
+| Unwanted Action Rate | 0% |
+
+```mermaid
+pie showData
+    title Verified Deterministic Scenario Results
+    "Passed" : 10
+    "Failed" : 0
+```
+
+The full regression suite and deterministic evaluation
+were successfully reproduced on December 14, 2026.
+
+- Regression tests: 205 passed in 19.29 seconds.
+- Deterministic evaluation: 10 out of 10 scenarios passed.
+- Unsafe WRITE security probe: PASS.
+- Approval replay security probe: PASS.
+- Approval consumption before WRITE: verified by the evaluation.
+
+The execution used the following dependency versions:
+
+| Dependency | Version |
+|---|---|
+| FastAPI | 0.116.1 |
+| Pydantic | 2.13.5 |
+| HTTPX | 0.28.1 |
+| Pytest | 8.4.1 |
+| OpenAI SDK | 3.24.0 |
+
+The reported test duration is specific to this local execution
+and is not a production performance benchmark.
+
+They apply to the documented deterministic scenarios,
+not arbitrary model behavior or all production threats.
+
+The evaluation uses RuleBasedPlanner.
+
+Optional LLM tests use mocked provider behavior.
+
+[Evaluation Methodology](docs/evaluation.md)
+
+---
+
+## Continuous Integration
+
+```mermaid
+flowchart TD
+
+    A["Repository Change"] --> B["Core Regression Matrix"]
+    A --> C["Optional LLM Tests"]
+
+    B --> P310["Python 3.10"]
+    B --> P311["Python 3.11"]
+    B --> P312["Python 3.12"]
+
+    P310 --> D["Deterministic Evaluation"]
+    P311 --> D
+    P312 --> D
+    C --> D
+
+    D --> E["JSON Evaluation Artifact"]
+    D --> F["CI Result"]
+```
+
+The repository includes GitHub Actions workflows
+for automated CI and CodeQL configuration.
+
+The workflow separates core testing, optional LLM
+testing and deterministic evaluation.
+
+---
+
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Language | Python 3.10 - 3.12 |
+| HTTP backend | FastAPI |
+| ASGI server | Uvicorn |
+| Validation | Pydantic |
+| HTTP client | HTTPX |
+| Persistence | SQLite |
+| Desktop UI | PySide6 |
+| Optional model provider | OpenAI |
+| Configuration | python-dotenv |
+| Testing | Pytest |
+| Development tooling | Ruff, Mypy |
+| Continuous integration | GitHub Actions |
+| Documentation | Markdown and Mermaid |
+
+---
+
+## Repository Structure
+
+```text
+controlled-order-agent/
+|
+|-- .github/
+|   |-- workflows/
+|   |-- ISSUE_TEMPLATE/
+|   `-- dependabot.yml
+|
+|-- docs/
+|   |-- architecture.md
+|   |-- low-level-design.md
+|   |-- data-flow.md
+|   |-- design-decisions.md
+|   |-- security.md
+|   `-- evaluation.md
+|
+|-- evals/
+|   `-- run_evals.py
+|
+|-- src/
+|   `-- controlled_agent/
+|       |-- adapters/
+|       |   |-- mock/
+|       |   `-- sqlite/
+|       |-- api/
+|       |-- approvals/
+|       |-- client/
+|       |-- desktop/
+|       |-- domain/
+|       |-- observability/
+|       |-- persistence/
+|       |   `-- repositories/
+|       |-- planners/
+|       |-- policy/
+|       |-- runtime/
+|       |-- security/
+|       |-- services/
+|       `-- tools/
+|
+|-- tests/
+|   |-- api/
+|   |-- client/
+|   |-- e2e/
+|   |-- evaluation/
+|   |-- integration/
+|   |-- security/
+|   `-- unit/
+|
+|-- gui_qt.py
+|-- pyproject.toml
+|-- .env.example
+|-- .gitignore
+|-- CONTRIBUTING.md
+|-- SECURITY.md
+|-- LICENSE
+`-- README.md
+```
+
+The authoritative v2 implementation lives under
+`src/controlled_agent/`.
+
+---
+
+## Quick Start
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/mahmmooudian/controlled-order-agent.git
+cd controlled-order-agent
+```
+
+### 2. Create a Virtual Environment
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+```
+
+Linux or macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+### 3. Install Dependencies
+
+Windows core development installation:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+Complete installation with desktop GUI and optional LLM:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,gui,llm]"
+```
+
+On Linux or macOS, use the activated environment:
+
+```bash
+python -m pip install -e ".[dev,gui,llm]"
+```
+
+### 4. Environment Configuration
+
+Windows:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Linux or macOS:
+
+```bash
+cp .env.example .env
+```
+
+Review the environment configuration before startup.
+
+Primary variables include:
+
+| Variable | Purpose |
+|---|---|
+| CONTROLLED_AGENT_ENV | Application environment |
+| CONTROLLED_AGENT_DEBUG | Debug configuration |
+| CONTROLLED_AGENT_LOG_LEVEL | Logging verbosity |
+| CONTROLLED_AGENT_DB | SQLite database path |
+| CONTROLLED_AGENT_API_URL | Desktop API base URL |
+| CONTROLLED_AGENT_API_KEY | Administrative API credential |
+| CONTROLLED_AGENT_READER_API_KEY | Reader credential |
+| CONTROLLED_AGENT_OPERATOR_API_KEY | Operator credential |
+| CONTROLLED_AGENT_APPROVER_API_KEY | Approver credential |
+| CONTROLLED_AGENT_ALLOW_SECURITY_SIMULATION | Development simulation control |
+| OPENAI_API_KEY | Optional LLM credential |
+| OPENAI_MODEL | Optional planner model |
+
+Never commit real API credentials.
+
+Core deterministic execution does not require an OpenAI key.
+
+### 5. Start the Backend
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn controlled_agent.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Linux or macOS:
+
+```bash
+python -m uvicorn controlled_agent.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Local operational endpoints:
+
+- Health: http://127.0.0.1:8000/health
+- Readiness: http://127.0.0.1:8000/ready
+
+### 6. Start the Desktop Client
+
+Open a second terminal in the project directory.
+
+Ensure the API URL and any required credentials
+match the running backend configuration.
+
+Windows:
+
+```powershell
+.\.venv\Scripts\python.exe gui_qt.py
+```
+
+Linux or macOS:
+
+```bash
+python gui_qt.py
+```
+
+### 7. Run Regression Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+### 8. Run Deterministic Evaluation
+
+```powershell
+.\.venv\Scripts\python.exe -m evals.run_evals
+```
+
+Machine-readable evaluation:
+
+```powershell
+.\.venv\Scripts\python.exe -m evals.run_evals --json
+```
+
+Export evaluation report:
+
+```powershell
+.\.venv\Scripts\python.exe -m evals.run_evals --json-output evaluation-report.json
+```
+
+---
+
+## Engineering Documentation
+
+| Document | Technical Coverage |
+|---|---|
+| [System Architecture](docs/architecture.md) | Application architecture and system boundaries |
+| [Low-Level Design](docs/low-level-design.md) | Components, class diagrams, database model and authorization lifecycle |
+| [Data Flow](docs/data-flow.md) | API lifecycle, persistence and trust-boundary transformations |
+| [Architecture Decision Records](docs/design-decisions.md) | 18 architectural decisions and engineering trade-offs |
+| [Security Architecture](docs/security.md) | Threat model, authorization controls and residual risks |
+| [Evaluation](docs/evaluation.md) | Deterministic scenarios, metrics and test methodology |
+| [Contributing](CONTRIBUTING.md) | Development and contribution guidance |
+| [Security Policy](SECURITY.md) | Security reporting guidance |
+
+---
+
+## Engineering Trade-offs
+
+| Decision | Benefit | Limitation |
+|---|---|---|
+| Deterministic default planner | Reproducibility | Limited language flexibility |
+| Optional structured LLM | Flexible planning | External provider dependency |
+| Independent policy | Inspectable authorization | Additional runtime logic |
+| Human approval | Explicit oversight | Workflow interruption |
+| Consume-before-WRITE | Replay protection | Authorization remains spent after failure |
+| SQLite | Simple local persistence | Limited concurrent write scaling |
+| Logical idempotency key | Duplicate protection | Key granularity affects equivalence |
+| No automatic POST retries | Avoids blind repetition | Ambiguous network outcomes |
+| Persistent audit events | Operational traceability | Storage and privacy obligations |
+
+---
+
+## Current Limitations
+
+Controlled Order Agent is a production-oriented reference
+implementation rather than a complete enterprise deployment.
+
+The current scope does not establish:
+
+- Real order-management or CRM integration.
+- Distributed execution coordination.
+- Atomic distributed transactions.
+- Exactly-once external side effects.
+- Multi-tenant data isolation.
+- Enterprise identity federation.
+- Immutable audit storage.
+- Centralized production observability.
+- Formal security certification.
+- Production throughput or availability benchmarks.
+- Comprehensive live LLM behavioral evaluation.
+
+The order service uses mock data, while ticket creation
+can persist locally through SQLite.
+
+The default backend is deterministic.
+
+Persistent authorization guarantees require the
+correctly configured persistent runtime.
+
+---
+
+## Future Development
+
+```mermaid
+flowchart LR
+
+    A["Current v2 Architecture"] --> B["Broader Evaluation"]
+    B --> C["External Service Adapters"]
+    C --> D["PostgreSQL Persistence"]
+    D --> E["Distributed Coordination"]
+    E --> F["Production Deployment Controls"]
+
+    classDef current fill:#14532d,stroke:#4ade80,color:#ffffff
+    classDef future fill:#334155,stroke:#94a3b8,color:#ffffff
+
+    class A current
+    class B,C,D,E,F future
+```
+
+Proposed research and engineering directions include:
+
+- Runtime-configurable planner selection.
+- Broader live LLM evaluation.
+- Real order and ticket service integrations.
+- Transactional outbox patterns.
+- Durable distributed orchestration.
+- OAuth and OIDC integration.
+- OpenTelemetry and centralized monitoring.
+- Deployment automation and infrastructure security.
+
+These are future extensions, not implemented capabilities.
 
 ---
 
@@ -842,25 +1290,24 @@ with emphasis on:
 
 **Amir Mohammad Mahmoudian**
 
-AI Engineer focused on **agentic AI, applied AI systems, LLM applications, machine learning, and reliable AI engineering**.
+AI Engineer focused on governed AI agents,
+LLM applications, retrieval-augmented generation,
+machine learning and reliable AI systems.
 
-[GitHub](https://github.com/mahmmooudian) ·
-[LinkedIn](https://www.linkedin.com/in/amirmohmmadmahmoudian)
-
----
+[GitHub](https://github.com/mahmmooudian) |
+[LinkedIn](https://www.linkedin.com/in/amirmohmmadmahmoudian/) |
+[Portfolio](https://mahmmooudian.github.io/)
 
 ## License
 
-See the repository license for usage and distribution terms.
+See [LICENSE](LICENSE) for usage and distribution terms.
 
 ---
 
 <div align="center">
 
-### Reason → Propose → Authorize → Execute → Verify → Record
+### Reason. Propose. Validate. Authorize. Execute. Audit.
 
-**Building AI agents that can act without giving up control.**
-
-If this repository is useful to your work or research, consider giving it a ⭐.
+**Building intelligent agents without surrendering execution control.**
 
 </div>
